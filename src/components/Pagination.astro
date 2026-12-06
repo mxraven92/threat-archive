@@ -1,0 +1,30 @@
+---
+interface Props {
+  page: number;
+  pages: number;
+  /** Current query parameters to keep, without "page". */
+  params: Record<string, string | undefined>;
+  basePath: string;
+}
+const { page, pages, params, basePath } = Astro.props;
+
+function href(p: number): string {
+  const sp = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v) sp.set(k, v);
+  if (p > 1) sp.set('page', String(p));
+  const qs = sp.toString();
+  return qs ? `${basePath}?${qs}` : basePath;
+}
+---
+
+{
+  pages > 1 && (
+    <nav aria-label="Pagination" class="mt-10 flex items-center justify-between border-t border-rule pt-6 text-sm">
+      {page > 1 ? <a href={href(page - 1)} rel="prev">Previous page</a> : <span class="text-rule-strong" aria-hidden="true">Previous page</span>}
+      <p class="text-muted">
+        Page {page} of {pages}
+      </p>
+      {page < pages ? <a href={href(page + 1)} rel="next">Next page</a> : <span class="text-rule-strong" aria-hidden="true">Next page</span>}
+    </nav>
+  )
+}

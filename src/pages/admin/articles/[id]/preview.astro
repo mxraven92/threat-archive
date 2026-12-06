@@ -1,0 +1,26 @@
+---
+import AdminLayout from '../../../../layouts/AdminLayout.astro';
+import ArticleHeading from '../../../../components/ArticleHeading.astro';
+import RedirectPanel from '../../../../components/RedirectPanel.astro';
+import { getArticleById, isUuid } from '../../../../lib/articles';
+import { getSettings } from '../../../../lib/settings';
+import { safeExternalUrl } from '../../../../lib/url';
+
+export const prerender = false;
+
+const db = Astro.locals.db;
+const id = Astro.params.id ?? '';
+const article = isUuid(id) ? await getArticleById(db, id) : null;
+if (!article) return Astro.rewrite('/404');
+const settings = await getSettings(db);
+const destination = safeExternalUrl(article.original_url);
+---
+
+<AdminLayout title={`Preview ${article.title}`} active="articles" email={Astro.locals.user.email}>
+  <p class="notice mb-8 max-w-2xl">
+    Preview of the redirect page. This view never redirects and does not count a visit. Status: {article.status === 'published' ? 'published' : 'draft'}.
+    <a href={`/admin/articles/${id}/edit`}>Back to the editor</a>.
+  </p>
+  <ArticleHeading article={article} />
+  <RedirectPanel article={article} destination={destination} siteName={settings.site_name} live={false} />
+</AdminLayout>

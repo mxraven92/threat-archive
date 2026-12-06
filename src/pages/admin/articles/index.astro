@@ -1,0 +1,135 @@
+---
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import Pagination from '../../../components/Pagination.astro';
+import { cleanSearch, deleteArticle, isUuid, listArticles, setStatus } from '../../../lib/articles';
+import { CATEGORIES, categoryLabel, isCategory } from '../../../lib/categories';
+import { formatDate } from '../../../lib/format';
+import { noticeFor } from '../../../lib/notices';
+
+export const prerender = false;
+
+const db = Astro.locals.db;
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const action = String(form.get('action') ?? '');
+  const id = String(form.get('id') ?? '');
+  let code = 'invalid';
+  if (isUuid(id)) {
+    if (action === 'publish') code = (await setStatus(db, id, 'published')) ? 'published' : 'failed';
+    else if (action === 'unpublish') code = (await setStatus(db, id, 'draft')) ? 'unpublished' : 'failed';
+    else if (action === 'delete') code = (await deleteArticle(db, id)) ? 'deleted' : 'failed';
+  }
+  return Astro.redirect(`/admin/articles?notice=${code}`, 303);
+}
+
+const sp = Astro.url.searchParams;
+const q = cleanSearch(sp.get('q') ?? '');
+const catParam = sp.get('category') ?? '';
+const category = isCategory(catParam) ? catParam : '';
+const statusParam = sp.get('status');
+const status = statusParam === 'draft' || statusParam === 'published' ? statusParam : undefined;
+const sort = sp.get('sort') === 'oldest' ? 'oldest' : 'newest';
+const page = Math.min(1000, Math.max(1, parseInt(sp.get('page') ?? '1', 10) || 1));
+
+const result = await listArticles(db, { q, category, status, sort, page, pageSize: 20 });
+const notice = noticeFor(sp.get('notice'));
+const filtered = Boolean(q || category || status);
+---
+
+<AdminLayout title="Articles" active="articles" email={Astro.locals.user.email}>
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <h1 class="text-3xl">Articles</h1>
+    <a class="btn btn-primary" href="/admin/articles/new">New article</a>
+  </div>
+
+  {notice && <p class:list={['notice mt-6', notice.kind === 'ok' ? 'notice-ok' : 'notice-error']} role="status">{notice.text}</p>}
+
+  <form method="get" class="mt-6 grid gap-4 border-y border-rule py-5 sm:grid-cols-2 lg:grid-cols-[2fr_1.2fr_1fr_1fr_auto] lg:items-end">
+    <div>
+      <label class="label" for="q">Search</label>
+      <input class="field" id="q" name="q" type="search" value={q} maxlength="80" placeholder="Title, description or tag" />
+    </div>
+    <div>
+      <label class="label" for="category">Category</label>
+      <select class="field" id="category" name="category">
+        <option value="">All categories</option>
+        {CATEGORIES.map((c) => <option value={c.slug} selected={c.slug === category}>{c.label}</option>)}
+      </select>
+    </div>
+    <div>
+      <label class="label" for="status">Status</label>
+      <select class="field" id="status" name="status">
+        <option value="">All</option>
+        <option value="published" selected={status === 'published'}>Published</option>
+        <option value="draft" selected={status === 'draft'}>Drafts</option>
+      </select>
+    </div>
+    <div>
+      <label class="label" for="sort">Order</label>
+      <select class="field" id="sort" name="sort">
+        <option value="newest" selected={sort === 'newest'}>Newest first</option>
+        <option value="oldest" selected={sort === 'oldest'}>Oldest first</option>
+      </select>
+    </div>
+    <div class="flex gap-2">
+      <button class="btn btn-primary" type="submit">Apply</button>
+      {filtered && <a class="btn" href="/admin/articles">Clear</a>}
+    </div>
+  </form>
+
+  {result.error && <p class="notice notice-error mt-6">The list could not be loaded. Try again.</p>}
+
+  {
+    !result.error && result.items.length === 0 ? (
+      <p class="mt-8 text-muted">
+        {filtered ? 'No articles match these filters.' : <>No articles yet. <a href="/admin/articles/new">Add the first one.</a></>}
+      </p>
+    ) : (
+      <ul class="mt-2 divide-y divide-rule">
+        {result.items.map((a) => (
+          <li class="py-5">
+            <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+              <h2 class="text-lg">
+                <a href={`/admin/articles/${a.id}/edit`} class="text-bright">{a.title}</a>
+              </h2>
+              <p class="text-sm text-muted">
+                {categoryLabel(a.category)}, {formatDate(a.published_at, 'short')},
+                <span class:list={[a.status === 'published' ? 'text-ok' : 'text-amber']}>{a.status === 'published' ? 'published' : 'draft'}</span>
+                {a.featured && ', featured'}
+              </p>
+            </div>
+            <p class="mt-1 text-sm text-muted">/articles/{a.slug}</p>
+            <div class="mt-3 flex flex-wrap items-start gap-2">
+              <a class="btn btn-sm" href={`/admin/articles/${a.id}/edit`}>Edit</a>
+              <a class="btn btn-sm" href={`/admin/articles/${a.id}/preview`}>Preview</a>
+              <form method="post">
+                <input type="hidden" name="id" value={a.id} />
+                {a.status === 'published' ? (
+                  <button class="btn btn-sm" type="submit" name="action" value="unpublish">Unpublish</button>
+                ) : (
+                  <button class="btn btn-sm" type="submit" name="action" value="publish">Publish</button>
+                )}
+              </form>
+              <details class="group">
+                <summary class="btn btn-sm btn-danger list-none">Delete</summary>
+                <form method="post" class="notice notice-error mt-2 max-w-sm">
+                  <p>Delete “{a.title}”? This cannot be undone.</p>
+                  <input type="hidden" name="id" value={a.id} />
+                  <button class="btn btn-sm btn-danger mt-3" type="submit" name="action" value="delete">Delete permanently</button>
+                </form>
+              </details>
+            </div>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+
+  <Pagination
+    page={result.page}
+    pages={result.pages}
+    basePath="/admin/articles"
+    params={{ q: q || undefined, category: category || undefined, status, sort: sort === 'oldest' ? 'oldest' : undefined }}
+  />
+</AdminLayout>

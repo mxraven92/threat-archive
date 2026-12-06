@@ -1,0 +1,22 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { loadPublic } from '../lib/site';
+
+export const prerender = false;
+
+const { settings } = await loadPublic();
+Astro.response.status = 404;
+---
+
+<BaseLayout title="Page not found" description="This page does not exist." settings={settings} noindex>
+  <div class="wrap pt-16 pb-8 md:pt-24">
+    <h1 class="text-4xl md:text-5xl">This page does not exist</h1>
+    <p class="mt-5 max-w-xl text-lg text-muted">
+      The address may be mistyped, or the entry may have been unpublished. Search the archive or go back to the front page.
+    </p>
+    <p class="mt-8 flex gap-3">
+      <a class="btn btn-primary" href="/articles">Open the archive</a>
+      <a class="btn" href="/">Front page</a>
+    </p>
+  </div>
+</BaseLayout>

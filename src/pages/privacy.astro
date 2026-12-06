@@ -1,0 +1,46 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { DEFAULT_SETTINGS } from '../lib/settings';
+
+export const prerender = true;
+---
+
+<BaseLayout title="Privacy policy" description="What this site collects about visitors, and what it does not." settings={DEFAULT_SETTINGS}>
+  <div class="wrap pt-12 pb-8 md:pt-16">
+    <h1 class="text-4xl md:text-5xl">Privacy policy</h1>
+    <div class="prose-archive mt-8">
+      <p>This site is a reading list. It has no visitor accounts, no advertising and no third-party analytics.</p>
+
+      <h2>What is collected</h2>
+      <ul>
+        <li>
+          A running count of how many times each redirect page was opened. The count is stored per article. It is not
+          linked to an IP address, a cookie or any other identifier of the visitor.
+        </li>
+        <li>
+          Standard server logs kept by the hosting provider (Cloudflare), such as IP address and requested address, for
+          security and operation of the service.
+        </li>
+        <li>Search terms you type are sent to the server to produce results. They are not stored by this site.</li>
+      </ul>
+
+      <h2>Cookies</h2>
+      <p>Visitors receive no cookies. Cookies are used only when an administrator signs in to the private dashboard.</p>
+
+      <h2>Cover images</h2>
+      <p>
+        Some entries show a cover image hosted by the original publisher. Your browser requests that image directly
+        from the publisher, which can see your IP address, as with any image on the web.
+      </p>
+
+      <h2>Leaving the site</h2>
+      <p>
+        Each entry sends you to the original publication after a countdown. That site has its own privacy practices,
+        which this site does not control.
+      </p>
+
+      <h2>Questions</h2>
+      <p>Use the <a href="/contact">contact page</a> for questions about this policy.</p>
+    </div>
+  </div>
+</BaseLayout>

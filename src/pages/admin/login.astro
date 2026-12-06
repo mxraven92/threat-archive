@@ -1,0 +1,61 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+
+export const prerender = false;
+
+const db = Astro.locals.db;
+let error = '';
+let email = '';
+
+if (Astro.url.searchParams.get('e') === 'forbidden') {
+  error = 'This account is not an administrator of the archive.';
+}
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  email = String(form.get('email') ?? '').trim().slice(0, 254);
+  const password = String(form.get('password') ?? '');
+
+  if (!email || !password) {
+    error = 'Enter your email address and password.';
+  } else {
+    const { data, error: authError } = await db.auth.signInWithPassword({ email, password });
+    if (authError || !data.user) {
+      error = 'The email address or password is not correct.';
+    } else {
+      const { data: isAdmin } = await db.rpc('is_admin');
+      if (isAdmin === true) {
+        return Astro.redirect('/admin', 303);
+      }
+      await db.auth.signOut();
+      error = 'This account is not an administrator of the archive.';
+    }
+  }
+} else {
+  // Already signed in as an administrator: go straight to the dashboard.
+  const { data } = await db.auth.getUser();
+  if (data.user) {
+    const { data: isAdmin } = await db.rpc('is_admin');
+    if (isAdmin === true) return Astro.redirect('/admin', 303);
+  }
+}
+---
+
+<AdminLayout title="Sign in">
+  <div class="mx-auto max-w-sm pt-8">
+    <h1 class="text-3xl">Sign in</h1>
+    <p class="mt-2 text-sm text-muted">Administrators only.</p>
+    {error && <p class="notice notice-error mt-6" role="alert">{error}</p>}
+    <form method="post" class="mt-6 space-y-5" novalidate>
+      <div>
+        <label class="label" for="email">Email address</label>
+        <input class="field" id="email" name="email" type="email" autocomplete="username" required value={email} maxlength="254" />
+      </div>
+      <div>
+        <label class="label" for="password">Password</label>
+        <input class="field" id="password" name="password" type="password" autocomplete="current-password" required />
+      </div>
+      <button class="btn btn-primary w-full" type="submit">Sign in</button>
+    </form>
+  </div>
+</AdminLayout>

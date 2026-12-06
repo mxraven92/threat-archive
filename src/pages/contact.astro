@@ -1,0 +1,32 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { loadPublic } from '../lib/site';
+
+export const prerender = false;
+
+const { settings } = await loadPublic();
+const email = settings.contact_email;
+---
+
+<BaseLayout title="Contact" description={`Contact ${settings.site_name}.`} settings={settings} active="contact">
+  <div class="wrap pt-12 pb-8 md:pt-16">
+    <h1 class="text-4xl md:text-5xl">Contact</h1>
+    <div class="prose-archive mt-8">
+      {
+        email ? (
+          <>
+            <p>
+              For corrections, removal requests or questions about an entry, write to <a href={`mailto:${email}`}>{email}</a>.
+            </p>
+            <p>
+              Include the address of the archive entry. Questions about the content of a report should go to the
+              publisher named on that entry.
+            </p>
+          </>
+        ) : (
+          <p>No contact address has been published yet.</p>
+        )
+      }
+    </div>
+  </div>
+</BaseLayout>

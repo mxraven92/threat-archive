@@ -1,0 +1,145 @@
+---
+import { CATEGORIES } from '../lib/categories';
+import type { FieldErrors, FormValues } from '../lib/validation';
+
+interface Props {
+  values: FormValues;
+  errors?: FieldErrors;
+  submitLabel: string;
+  /** In the new-article form the slug follows the title until it is edited by hand. */
+  autoSlug?: boolean;
+}
+const { values, errors = {}, submitLabel, autoSlug = false } = Astro.props;
+const v = (k: string): string => values[k] ?? '';
+const err = (k: string): string | undefined => errors[k];
+const desc = (k: string, hint?: boolean): string | undefined => {
+  const ids = [hint ? `${k}-hint` : '', err(k) ? `${k}-error` : ''].filter(Boolean).join(' ');
+  return ids || undefined;
+};
+---
+
+<form method="post" class="space-y-7" novalidate data-article-form data-auto-slug={autoSlug ? 'true' : 'false'}>
+  {
+    Object.keys(errors).length > 0 && (
+      <p class="notice notice-error" role="alert">Nothing was saved. Fix the {Object.keys(errors).length === 1 ? 'field' : 'fields'} marked below and try again.</p>
+    )
+  }
+
+  <div>
+    <label class="label" for="title">Title</label>
+    <input class="field" id="title" name="title" required maxlength="200" value={v('title')} aria-invalid={err('title') ? 'true' : undefined} aria-describedby={desc('title')} />
+    {err('title') && <p class="field-error" id="title-error">{err('title')}</p>}
+  </div>
+
+  <div>
+    <label class="label" for="slug">Slug</label>
+    <input class="field" id="slug" name="slug" maxlength="120" value={v('slug')} aria-invalid={err('slug') ? 'true' : undefined} aria-describedby={desc('slug', true)} spellcheck="false" />
+    <p class="hint" id="slug-hint">The permanent address: /articles/<span data-slug-preview>{v('slug') || 'your-slug'}</span>. Changing it later breaks existing links.</p>
+    {err('slug') && <p class="field-error" id="slug-error">{err('slug')}</p>}
+  </div>
+
+  <div>
+    <label class="label" for="description">Description</label>
+    <textarea class="field" id="description" name="description" rows="4" required maxlength="500" aria-invalid={err('description') ? 'true' : undefined} aria-describedby={desc('description', true)}>{v('description')}</textarea>
+    <p class="hint" id="description-hint">Your own short summary, up to 500 characters. Do not paste the article text.</p>
+    {err('description') && <p class="field-error" id="description-error">{err('description')}</p>}
+  </div>
+
+  <div class="grid gap-7 md:grid-cols-2">
+    <div>
+      <label class="label" for="category">Category</label>
+      <select class="field" id="category" name="category" required aria-invalid={err('category') ? 'true' : undefined} aria-describedby={desc('category')}>
+        <option value="">Choose a category</option>
+        {CATEGORIES.map((c) => <option value={c.slug} selected={c.slug === v('category')}>{c.label}</option>)}
+      </select>
+      {err('category') && <p class="field-error" id="category-error">{err('category')}</p>}
+    </div>
+    <div>
+      <label class="label" for="published_at">Original publication date</label>
+      <input class="field" id="published_at" name="published_at" type="date" required value={v('published_at')} aria-invalid={err('published_at') ? 'true' : undefined} aria-describedby={desc('published_at')} />
+      {err('published_at') && <p class="field-error" id="published_at-error">{err('published_at')}</p>}
+    </div>
+  </div>
+
+  <div>
+    <label class="label" for="original_url">Original publication URL</label>
+    <input class="field" id="original_url" name="original_url" type="url" required maxlength="2048" value={v('original_url')} placeholder="https://" aria-invalid={err('original_url') ? 'true' : undefined} aria-describedby={desc('original_url', true)} />
+    <p class="hint" id="original_url-hint">Only http:// and https:// addresses are accepted. Visitors see this address before they are sent there.</p>
+    {err('original_url') && <p class="field-error" id="original_url-error">{err('original_url')}</p>}
+  </div>
+
+  <div class="grid gap-7 md:grid-cols-2">
+    <div>
+      <label class="label" for="publisher_name">Publisher</label>
+      <input class="field" id="publisher_name" name="publisher_name" required maxlength="120" value={v('publisher_name')} aria-invalid={err('publisher_name') ? 'true' : undefined} aria-describedby={desc('publisher_name')} />
+      {err('publisher_name') && <p class="field-error" id="publisher_name-error">{err('publisher_name')}</p>}
+    </div>
+    <div>
+      <label class="label" for="author_name">Author (optional)</label>
+      <input class="field" id="author_name" name="author_name" maxlength="120" value={v('author_name')} aria-invalid={err('author_name') ? 'true' : undefined} aria-describedby={desc('author_name')} />
+      {err('author_name') && <p class="field-error" id="author_name-error">{err('author_name')}</p>}
+    </div>
+  </div>
+
+  <div>
+    <label class="label" for="tags">Tags (optional)</label>
+    <input class="field" id="tags" name="tags" value={v('tags')} aria-invalid={err('tags') ? 'true' : undefined} aria-describedby={desc('tags', true)} />
+    <p class="hint" id="tags-hint">Separate with commas, up to 12. They are saved in lowercase with hyphens.</p>
+    {err('tags') && <p class="field-error" id="tags-error">{err('tags')}</p>}
+  </div>
+
+  <div>
+    <label class="label" for="cover_image">Cover image URL (optional)</label>
+    <input class="field" id="cover_image" name="cover_image" type="url" maxlength="2048" value={v('cover_image')} placeholder="https://" aria-invalid={err('cover_image') ? 'true' : undefined} aria-describedby={desc('cover_image', true)} />
+    <p class="hint" id="cover_image-hint">An https:// address. Use an image you have the right to display. Visitors' browsers load it from that host.</p>
+    {err('cover_image') && <p class="field-error" id="cover_image-error">{err('cover_image')}</p>}
+  </div>
+
+  <div class="grid gap-7 md:grid-cols-2">
+    <div>
+      <label class="label" for="redirect_delay">Redirect delay (seconds)</label>
+      <input class="field" id="redirect_delay" name="redirect_delay" type="number" min="1" max="30" step="1" required value={v('redirect_delay')} aria-invalid={err('redirect_delay') ? 'true' : undefined} aria-describedby={desc('redirect_delay')} />
+      {err('redirect_delay') && <p class="field-error" id="redirect_delay-error">{err('redirect_delay')}</p>}
+    </div>
+    <div>
+      <label class="label" for="status">Status</label>
+      <select class="field" id="status" name="status" aria-invalid={err('status') ? 'true' : undefined} aria-describedby={desc('status')}>
+        <option value="draft" selected={v('status') !== 'published'}>Draft, hidden from visitors</option>
+        <option value="published" selected={v('status') === 'published'}>Published</option>
+      </select>
+      {err('status') && <p class="field-error" id="status-error">{err('status')}</p>}
+    </div>
+  </div>
+
+  <div class="flex items-start gap-3">
+    <input id="featured" name="featured" type="checkbox" class="mt-1 h-4 w-4 accent-[#cf9d48]" checked={v('featured') === 'on'} />
+    <label for="featured" class="text-sm">Feature on the front page</label>
+  </div>
+
+  <div class="flex flex-wrap gap-3 border-t border-rule pt-6">
+    <button class="btn btn-primary" type="submit">{submitLabel}</button>
+    <a class="btn" href="/admin/articles">Cancel</a>
+  </div>
+</form>
+
+<script>
+  import { slugify } from '../lib/validation';
+
+  const form = document.querySelector<HTMLFormElement>('[data-article-form]');
+  const title = document.querySelector<HTMLInputElement>('#title');
+  const slug = document.querySelector<HTMLInputElement>('#slug');
+  const preview = document.querySelector<HTMLElement>('[data-slug-preview]');
+  if (form && title && slug) {
+    let auto = form.dataset.autoSlug === 'true' && slug.value === '';
+    title.addEventListener('input', () => {
+      if (auto) {
+        slug.value = slugify(title.value);
+        if (preview) preview.textContent = slug.value || 'your-slug';
+      }
+    });
+    slug.addEventListener('input', () => {
+      auto = false;
+      if (preview) preview.textContent = slug.value || 'your-slug';
+    });
+  }
+</script>

@@ -1,0 +1,63 @@
+---
+import '../styles/global.css';
+import SiteHeader from '../components/SiteHeader.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import { siteOrigin, jsonForScript } from '../lib/format';
+import type { SiteSettings } from '../lib/settings';
+
+interface Props {
+  title: string;
+  description: string;
+  settings: SiteSettings;
+  /** Path of the canonical URL, e.g. "/articles". Defaults to the current path. */
+  canonicalPath?: string;
+  image?: string | null;
+  type?: 'website' | 'article';
+  noindex?: boolean;
+  jsonLd?: Record<string, unknown>;
+  active?: 'home' | 'archive' | 'about' | 'contact' | '';
+  q?: string;
+}
+
+const { title, description, settings, canonicalPath, image, type = 'website', noindex = false, jsonLd, active = '', q = '' } = Astro.props;
+const origin = siteOrigin(Astro.url);
+const canonical = origin + (canonicalPath ?? Astro.url.pathname);
+const fullTitle = title === settings.site_name ? title : `${title} | ${settings.site_name}`;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <meta name="robots" content={noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large'} />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#111214" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="alternate" type="application/rss+xml" title={settings.site_name} href="/rss.xml" />
+
+    <meta property="og:site_name" content={settings.site_name} />
+    <meta property="og:type" content={type} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    {image && <meta property="og:image" content={image} />}
+    <meta name="twitter:card" content={image ? 'summary_large_image' : 'summary'} />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    {image && <meta name="twitter:image" content={image} />}
+
+    {jsonLd && <script type="application/ld+json" set:html={jsonForScript(jsonLd)} />}
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <SiteHeader siteName={settings.site_name} active={active} q={q} />
+    <main id="main">
+      <slot />
+    </main>
+    <SiteFooter settings={settings} />
+  </body>
+</html>

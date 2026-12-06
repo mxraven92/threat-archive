@@ -1,0 +1,72 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  active?: 'overview' | 'articles' | 'settings' | '';
+  email?: string;
+}
+const { title, active = '', email } = Astro.props;
+const nav = [
+  { href: '/admin', label: 'Overview', key: 'overview' },
+  { href: '/admin/articles', label: 'Articles', key: 'articles' },
+  { href: '/admin/settings', label: 'Settings', key: 'settings' },
+];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title} | Admin</title>
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="border-b border-rule bg-sunk">
+      <div class="wrap flex flex-wrap items-center justify-between gap-x-8 gap-y-2 py-3 text-sm">
+        <div class="flex flex-wrap items-center gap-x-8 gap-y-2">
+          <a href="/admin" class="font-serif text-base font-semibold text-bright no-underline">Admin</a>
+          {
+            email && (
+              <nav aria-label="Admin">
+                <ul class="flex gap-5">
+                  {nav.map((n) => (
+                    <li>
+                      <a
+                        href={n.href}
+                        aria-current={active === n.key ? 'page' : undefined}
+                        class:list={['no-underline border-b py-1', active === n.key ? 'text-bright border-amber' : 'text-muted border-transparent hover:text-bright']}
+                      >
+                        {n.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            )
+          }
+        </div>
+        <div class="flex items-center gap-4 text-muted">
+          <a href="/" target="_blank" rel="noopener">View site</a>
+          {
+            email && (
+              <>
+                <span class="hidden sm:inline">{email}</span>
+                <form method="post" action="/admin/logout">
+                  <button class="btn btn-sm" type="submit">Sign out</button>
+                </form>
+              </>
+            )
+          }
+        </div>
+      </div>
+    </header>
+    <main id="main" class="wrap py-10">
+      <slot />
+    </main>
+  </body>
+</html>

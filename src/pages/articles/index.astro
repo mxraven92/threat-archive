@@ -1,0 +1,107 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ArticleRow from '../../components/ArticleRow.astro';
+import Pagination from '../../components/Pagination.astro';
+import { loadPublic } from '../../lib/site';
+import { listArticles, listTags, cleanSearch } from '../../lib/articles';
+import { CATEGORIES, categoryLabel, isCategory } from '../../lib/categories';
+
+export const prerender = false;
+
+const { db, settings } = await loadPublic();
+
+const sp = Astro.url.searchParams;
+const q = cleanSearch(sp.get('q') ?? '');
+const catParam = sp.get('category') ?? '';
+const category = isCategory(catParam) ? catParam : '';
+const tagParam = (sp.get('tag') ?? '').toLowerCase();
+const tag = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(tagParam) && tagParam.length <= 40 ? tagParam : '';
+const sort = sp.get('sort') === 'oldest' ? 'oldest' : 'newest';
+const pageNum = Math.min(1000, Math.max(1, parseInt(sp.get('page') ?? '1', 10) || 1));
+
+const result = db
+  ? await listArticles(db, { status: 'published', q, category, tag, sort, page: pageNum })
+  : { items: [], total: 0, page: 1, pages: 1, error: 'not-configured' as string | null };
+const tags = db ? await listTags(db, 20) : [];
+
+const filtered = Boolean(q || category || tag);
+const heading = category ? categoryLabel(category) : tag ? `Tagged #${tag}` : q ? `Results for “${q}”` : 'Archive';
+const params = { q: q || undefined, category: category || undefined, tag: tag || undefined, sort: sort === 'oldest' ? 'oldest' : undefined };
+// Filtered and paginated views are not indexed; the unfiltered first page is.
+const noindex = filtered || pageNum > 1 || sort === 'oldest';
+---
+
+<BaseLayout
+  title={filtered ? heading : 'Archive'}
+  description={`Browse threat intelligence publications indexed by ${settings.site_name}.`}
+  settings={settings}
+  canonicalPath="/articles"
+  active="archive"
+  noindex={noindex}
+  q={q}
+>
+  <div class="wrap pt-12 md:pt-16">
+    <h1 class="text-4xl md:text-5xl">{heading}</h1>
+    <p class="mt-3 text-muted" aria-live="polite">
+      {result.total} {result.total === 1 ? 'publication' : 'publications'}{filtered ? ' match' : ''}
+    </p>
+
+    <form action="/articles" method="get" class="mt-8 grid gap-4 border-y border-rule py-5 sm:grid-cols-2 lg:grid-cols-[2fr_1.2fr_1fr_auto] lg:items-end">
+      <div>
+        <label class="label" for="q">Search</label>
+        <input class="field" id="q" name="q" type="search" value={q} maxlength="80" placeholder="Title, description or tag" />
+      </div>
+      <div>
+        <label class="label" for="category">Category</label>
+        <select class="field" id="category" name="category">
+          <option value="">All categories</option>
+          {CATEGORIES.map((c) => <option value={c.slug} selected={c.slug === category}>{c.label}</option>)}
+        </select>
+      </div>
+      <div>
+        <label class="label" for="sort">Order</label>
+        <select class="field" id="sort" name="sort">
+          <option value="newest" selected={sort === 'newest'}>Newest first</option>
+          <option value="oldest" selected={sort === 'oldest'}>Oldest first</option>
+        </select>
+      </div>
+      {tag && <input type="hidden" name="tag" value={tag} />}
+      <div class="flex gap-2">
+        <button class="btn btn-primary" type="submit">Apply</button>
+        {filtered && <a class="btn" href="/articles">Clear</a>}
+      </div>
+    </form>
+
+    {
+      tags.length > 0 && (
+        <ul class="mt-4 flex flex-wrap gap-x-4 gap-y-1" aria-label="Filter by tag">
+          {tags.map((t) => (
+            <li>
+              <a class:list={['tag', t.tag === tag && 'text-amber']} aria-current={t.tag === tag ? 'true' : undefined} href={`/articles?tag=${encodeURIComponent(t.tag)}`}>
+                #{t.tag}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )
+    }
+
+    <div class="mt-8">
+      {
+        result.error === 'not-configured' ? (
+          <p class="notice notice-error max-w-2xl">The archive is not connected to a database yet. See the README.</p>
+        ) : result.error ? (
+          <p class="notice notice-error max-w-2xl">The archive could not be loaded. Try again in a moment.</p>
+        ) : result.items.length === 0 ? (
+          <p class="border-t border-rule py-10 text-muted">
+            {filtered ? 'No publications match these filters. Remove a filter or try different words.' : 'Nothing has been published yet.'}
+          </p>
+        ) : (
+          result.items.map((a) => <ArticleRow article={a} />)
+        )
+      }
+    </div>
+
+    <Pagination page={result.page} pages={result.pages} params={params} basePath="/articles" />
+  </div>
+</BaseLayout>

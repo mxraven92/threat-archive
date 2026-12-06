@@ -1,0 +1,45 @@
+---
+interface Props {
+  siteName: string;
+  active?: string;
+  q?: string;
+}
+const { siteName, active = '', q = '' } = Astro.props;
+const links = [
+  { href: '/articles', label: 'Archive', key: 'archive' },
+  { href: '/about', label: 'About', key: 'about' },
+  { href: '/contact', label: 'Contact', key: 'contact' },
+];
+---
+
+<header class="border-b border-rule">
+  <div class="wrap flex flex-wrap items-center justify-between gap-x-8 gap-y-3 py-4">
+    <a href="/" class="font-serif text-xl font-semibold tracking-tight text-bright no-underline hover:text-bright" aria-label={`${siteName}, home`}>
+      {siteName}
+    </a>
+    <nav aria-label="Primary" class="order-3 w-full sm:order-none sm:w-auto">
+      <ul class="flex gap-6 text-sm">
+        {
+          links.map((l) => (
+            <li>
+              <a
+                href={l.href}
+                aria-current={active === l.key ? 'page' : undefined}
+                class:list={[
+                  'no-underline py-1 border-b',
+                  active === l.key ? 'text-bright border-amber' : 'text-muted border-transparent hover:text-bright',
+                ]}
+              >
+                {l.label}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+    <form action="/articles" method="get" role="search" class="flex w-full gap-2 sm:w-64">
+      <label for="site-search" class="sr-only">Search the archive</label>
+      <input id="site-search" class="field" type="search" name="q" value={q} placeholder="Search titles and tags" maxlength="80" />
+    </form>
+  </div>
+</header>

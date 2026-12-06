@@ -1,0 +1,55 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { adminStats, listArticles } from '../../lib/articles';
+import { categoryLabel } from '../../lib/categories';
+import { formatDate } from '../../lib/format';
+
+export const prerender = false;
+
+const db = Astro.locals.db;
+const stats = await adminStats(db);
+const recent = await listArticles(db, { pageSize: 5, sort: 'newest' });
+const tiles = stats
+  ? [
+      { label: 'Articles', value: stats.total },
+      { label: 'Published', value: stats.published },
+      { label: 'Drafts', value: stats.drafts },
+      { label: 'Redirect page views', value: stats.visits },
+    ]
+  : [];
+---
+
+<AdminLayout title="Overview" active="overview" email={Astro.locals.user.email}>
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <h1 class="text-3xl">Overview</h1>
+    <a class="btn btn-primary" href="/admin/articles/new">New article</a>
+  </div>
+
+  {stats ? (
+    <dl class="mt-8 grid grid-cols-2 gap-px border border-rule bg-rule md:grid-cols-4">
+      {tiles.map((t) => (
+        <div class="bg-ink p-5">
+          <dt class="text-sm text-muted">{t.label}</dt>
+          <dd class="mt-1 font-serif text-4xl text-bright">{t.value}</dd>
+        </div>
+      ))}
+    </dl>
+  ) : (
+    <p class="notice notice-error mt-8">The statistics could not be loaded. Confirm that migration 0001 has been applied.</p>
+  )}
+  <p class="mt-3 text-sm text-muted">Page views count each time a visitor opens a published redirect page. Crawlers that run scripts are included.</p>
+
+  <h2 class="mt-12 text-xl">Recently added</h2>
+  {recent.items.length === 0 ? (
+    <p class="mt-4 border-t border-rule py-6 text-muted">No articles yet. <a href="/admin/articles/new">Add the first one.</a></p>
+  ) : (
+    <ul class="mt-4 divide-y divide-rule border-y border-rule">
+      {recent.items.map((a) => (
+        <li class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-3">
+          <a href={`/admin/articles/${a.id}/edit`} class="text-bright">{a.title}</a>
+          <span class="text-sm text-muted">{categoryLabel(a.category)}, {formatDate(a.published_at, 'short')}, {a.status === 'published' ? 'published' : 'draft'}</span>
+        </li>
+      ))}
+    </ul>
+  )}
+</AdminLayout>

@@ -1,0 +1,173 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ArticleRow from '../components/ArticleRow.astro';
+import { loadPublic } from '../lib/site';
+import { listArticles, listTags, categoryCounts, type Article } from '../lib/articles';
+import { CATEGORIES, categoryLabel } from '../lib/categories';
+import { displayHost } from '../lib/url';
+import { formatDate, yearOf } from '../lib/format';
+
+export const prerender = false;
+
+const { db, settings } = await loadPublic();
+
+let featured: Article[] = [];
+let latest: Article[] = [];
+let total = 0;
+let tags: { tag: string; count: number }[] = [];
+let counts = new Map<string, number>();
+let loadError: string | null = null;
+
+if (db) {
+  const [f, l, t, c] = await Promise.all([
+    listArticles(db, { status: 'published', featured: true, pageSize: 3 }),
+    listArticles(db, { status: 'published', pageSize: 8 }),
+    listTags(db, 14),
+    categoryCounts(db),
+  ]);
+  featured = f.items;
+  latest = l.items;
+  total = l.total;
+  tags = t;
+  counts = c;
+  loadError = l.error;
+}
+
+const lead = featured[0];
+const secondary = featured.slice(1);
+const latestFiltered = latest.filter((a) => !lead || a.id !== lead.id);
+const years = [...new Set(latestFiltered.map((a) => yearOf(a.published_at)))];
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: settings.site_name,
+  description: settings.tagline,
+  url: Astro.url.origin + '/',
+};
+---
+
+<BaseLayout title={settings.site_name} description={settings.tagline} settings={settings} canonicalPath="/" active="home" jsonLd={jsonLd}>
+  <section class="wrap pt-14 pb-12 md:pt-20">
+    <h1 class="max-w-3xl text-4xl leading-[1.12] md:text-6xl">{settings.tagline}</h1>
+    <p class="mt-6 max-w-xl text-muted">
+      Each entry summarises a report and links to the publisher that released it.
+      {total > 0 && <> {total} {total === 1 ? 'publication is' : 'publications are'} indexed.</>}
+    </p>
+  </section>
+
+  {
+    !db && (
+      <div class="wrap pb-12">
+        <p class="notice notice-error max-w-2xl">The archive is not connected to a database yet. Set the Supabase environment variables described in the README.</p>
+      </div>
+    )
+  }
+  {
+    loadError && (
+      <div class="wrap pb-12">
+        <p class="notice notice-error max-w-2xl">The archive could not be loaded. Try again in a moment.</p>
+      </div>
+    )
+  }
+
+  {
+    lead && (
+      <section class="wrap pb-6" aria-labelledby="featured-heading">
+        <h2 id="featured-heading" class="mb-6 border-t border-rule-strong pt-4 text-sm font-sans font-medium text-muted">
+          Featured
+        </h2>
+        <div class="grid gap-10 lg:grid-cols-[3fr_2fr] lg:gap-14">
+          <article>
+            {lead.cover_image && (
+              <a href={`/articles/${lead.slug}`} tabindex="-1" aria-hidden="true">
+                <img src={lead.cover_image} alt="" loading="eager" decoding="async" referrerpolicy="no-referrer" class="mb-6 aspect-[16/9] w-full border border-rule object-cover" />
+              </a>
+            )}
+            <p class="text-sm text-muted">
+              {categoryLabel(lead.category)}, <time datetime={lead.published_at}>{formatDate(lead.published_at)}</time>
+            </p>
+            <h3 class="mt-2 text-3xl leading-tight md:text-4xl">
+              <a href={`/articles/${lead.slug}`} class="text-bright no-underline hover:underline hover:decoration-amber">{lead.title}</a>
+            </h3>
+            <p class="mt-4 max-w-2xl font-serif text-lg leading-relaxed">{lead.description}</p>
+            <p class="mt-4 text-sm text-muted">
+              <span class="text-text">{lead.publisher_name}</span> at {displayHost(lead.original_url)}
+            </p>
+          </article>
+          {secondary.length > 0 && (
+            <div class="divide-y divide-rule border-t border-rule lg:border-t-0 lg:border-l lg:pl-10">
+              {secondary.map((a) => (
+                <article class="py-6 first:pt-0 lg:first:pt-0">
+                  <p class="text-sm text-muted">
+                    {categoryLabel(a.category)}, <time datetime={a.published_at}>{formatDate(a.published_at, 'short')}</time>
+                  </p>
+                  <h3 class="mt-1.5 text-xl leading-snug">
+                    <a href={`/articles/${a.slug}`} class="text-bright no-underline hover:underline hover:decoration-amber">{a.title}</a>
+                  </h3>
+                  <p class="mt-2 text-[0.95rem] text-text">{a.description}</p>
+                  <p class="mt-2 text-sm text-muted">{a.publisher_name}</p>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+    )
+  }
+
+  <section class="wrap py-10" aria-labelledby="browse-heading">
+    <h2 id="browse-heading" class="mb-4 text-sm font-sans font-medium text-muted">Browse by category</h2>
+    <ul class="flex flex-wrap gap-x-8 gap-y-2 border-y border-rule py-4 text-sm">
+      {
+        CATEGORIES.map((c) => (
+          <li>
+            <a href={`/articles?category=${c.slug}`} class="text-text">
+              {c.label}
+              <span class="ml-1 text-muted">{counts.get(c.slug) ?? 0}</span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+    {
+      tags.length > 0 && (
+        <ul class="mt-4 flex flex-wrap gap-x-4 gap-y-1" aria-label="Popular tags">
+          {tags.map((t) => (
+            <li>
+              <a class="tag" href={`/articles?tag=${encodeURIComponent(t.tag)}`}>#{t.tag}</a>
+            </li>
+          ))}
+        </ul>
+      )
+    }
+  </section>
+
+  <section class="wrap" aria-labelledby="latest-heading">
+    <h2 id="latest-heading" class="mb-2 text-2xl">Latest publications</h2>
+    {
+      latestFiltered.length === 0 && !lead && db && !loadError && (
+        <p class="border-t border-rule py-8 text-muted">Nothing has been published yet. Entries appear here once an administrator publishes them.</p>
+      )
+    }
+    {
+      years.map((y) => (
+        <div>
+          <p class="mt-8 mb-0 text-sm font-medium text-amber">{y}</p>
+          {latestFiltered
+            .filter((a) => yearOf(a.published_at) === y)
+            .map((a) => (
+              <ArticleRow article={a} />
+            ))}
+        </div>
+      ))
+    }
+    {
+      total > latest.length && (
+        <p class="mt-8 border-t border-rule pt-6">
+          <a href="/articles" class="text-bright">Browse the full archive ({total})</a>
+        </p>
+      )
+    }
+  </section>
+</BaseLayout>

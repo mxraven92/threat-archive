@@ -1,0 +1,25 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { loadPublic } from '../lib/site';
+
+export const prerender = false;
+
+const { settings } = await loadPublic();
+const paragraphs = settings.about_text.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+---
+
+<BaseLayout title="About" description={`About ${settings.site_name} and how its archive works.`} settings={settings} active="about">
+  <div class="wrap pt-12 pb-8 md:pt-16">
+    <h1 class="text-4xl md:text-5xl">About</h1>
+    <div class="prose-archive mt-8">
+      {paragraphs.map((p) => <p>{p}</p>)}
+      <h2>How the archive works</h2>
+      <p>
+        Each entry records the title, a short description, the date and the publisher of a report released elsewhere.
+        Opening an entry shows where the report lives and, after a short countdown that you can stop, takes you to it.
+        The text of the reports is not copied here.
+      </p>
+      <p>The original publication is always the source of record. Corrections and updates belong to its publisher.</p>
+    </div>
+  </div>
+</BaseLayout>

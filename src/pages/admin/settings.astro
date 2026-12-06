@@ -1,0 +1,72 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { getSettings, saveSettings } from '../../lib/settings';
+import { noticeFor } from '../../lib/notices';
+import { validateSettingsForm, type FieldErrors, type FormValues } from '../../lib/validation';
+
+export const prerender = false;
+
+const db = Astro.locals.db;
+const current = await getSettings(db);
+let values: FormValues = {
+  site_name: current.site_name,
+  tagline: current.tagline,
+  about_text: current.about_text,
+  contact_email: current.contact_email ?? '',
+  default_redirect_delay: String(current.default_redirect_delay),
+};
+let errors: FieldErrors = {};
+let notice = noticeFor(Astro.url.searchParams.get('notice'));
+
+if (Astro.request.method === 'POST') {
+  const result = validateSettingsForm(await Astro.request.formData());
+  if (result.ok) {
+    if (await saveSettings(db, result.value)) return Astro.redirect('/admin/settings?notice=settings', 303);
+    notice = { kind: 'error', text: 'The settings could not be saved. You may not be authorised.' };
+    values = Object.fromEntries(Object.entries(result.value).map(([k, v]) => [k, v == null ? '' : String(v)]));
+  } else {
+    values = result.values;
+    errors = result.errors;
+    notice = null;
+  }
+}
+const e = (k: string): string | undefined => errors[k];
+---
+
+<AdminLayout title="Settings" active="settings" email={Astro.locals.user.email}>
+  <h1 class="text-3xl">Settings</h1>
+  {notice && <p class:list={['notice mt-6 max-w-2xl', notice.kind === 'ok' ? 'notice-ok' : 'notice-error']} role="status">{notice.text}</p>}
+  {Object.keys(errors).length > 0 && <p class="notice notice-error mt-6 max-w-2xl" role="alert">Nothing was saved. Fix the fields marked below.</p>}
+
+  <form method="post" class="mt-8 max-w-2xl space-y-7" novalidate>
+    <div>
+      <label class="label" for="site_name">Publication name</label>
+      <input class="field" id="site_name" name="site_name" required maxlength="80" value={values.site_name} aria-invalid={e('site_name') ? 'true' : undefined} aria-describedby={e('site_name') ? 'site_name-error' : undefined} />
+      {e('site_name') && <p class="field-error" id="site_name-error">{e('site_name')}</p>}
+    </div>
+    <div>
+      <label class="label" for="tagline">Front page statement</label>
+      <textarea class="field" id="tagline" name="tagline" rows="2" required maxlength="240" aria-invalid={e('tagline') ? 'true' : undefined} aria-describedby={e('tagline') ? 'tagline-error' : undefined}>{values.tagline}</textarea>
+      {e('tagline') && <p class="field-error" id="tagline-error">{e('tagline')}</p>}
+    </div>
+    <div>
+      <label class="label" for="about_text">About text</label>
+      <textarea class="field" id="about_text" name="about_text" rows="8" required maxlength="5000" aria-invalid={e('about_text') ? 'true' : undefined} aria-describedby="about_text-hint"
+        >{values.about_text}</textarea
+      >
+      <p class="hint" id="about_text-hint">Plain text. Leave a blank line between paragraphs.</p>
+      {e('about_text') && <p class="field-error" id="about_text-error">{e('about_text')}</p>}
+    </div>
+    <div>
+      <label class="label" for="contact_email">Public contact email (optional)</label>
+      <input class="field" id="contact_email" name="contact_email" type="email" maxlength="254" value={values.contact_email} aria-invalid={e('contact_email') ? 'true' : undefined} aria-describedby={e('contact_email') ? 'contact_email-error' : undefined} />
+      {e('contact_email') && <p class="field-error" id="contact_email-error">{e('contact_email')}</p>}
+    </div>
+    <div>
+      <label class="label" for="default_redirect_delay">Default redirect delay (seconds)</label>
+      <input class="field max-w-[8rem]" id="default_redirect_delay" name="default_redirect_delay" type="number" min="1" max="30" step="1" required value={values.default_redirect_delay} aria-invalid={e('default_redirect_delay') ? 'true' : undefined} aria-describedby={e('default_redirect_delay') ? 'default_redirect_delay-error' : undefined} />
+      {e('default_redirect_delay') && <p class="field-error" id="default_redirect_delay-error">{e('default_redirect_delay')}</p>}
+    </div>
+    <button class="btn btn-primary" type="submit">Save settings</button>
+  </form>
+</AdminLayout>

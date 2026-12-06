@@ -1,0 +1,43 @@
+---
+import type { Article } from '../lib/articles';
+import { categoryLabel } from '../lib/categories';
+import { displayHost } from '../lib/url';
+import { formatDate } from '../lib/format';
+
+interface Props {
+  article: Article;
+}
+const { article } = Astro.props;
+const host = displayHost(article.original_url);
+---
+
+<article class="grid gap-x-8 gap-y-1 border-t border-rule py-6 md:grid-cols-[9.5rem_1fr]">
+  <div class="text-sm text-muted md:pt-1.5">
+    <time datetime={article.published_at}>{formatDate(article.published_at, 'short')}</time>
+    <p class="mt-0.5 hidden md:block">{categoryLabel(article.category)}</p>
+  </div>
+  <div class="max-w-2xl">
+    <h3 class="text-xl leading-snug md:text-2xl">
+      <a href={`/articles/${article.slug}`} class="text-bright no-underline hover:underline hover:decoration-amber">{article.title}</a>
+    </h3>
+    <p class="mt-2 font-serif text-[1.05rem] leading-relaxed text-text">{article.description}</p>
+    <p class="mt-3 text-sm text-muted">
+      <span class="text-text">{article.publisher_name}</span>
+      {host && <span> at {host}</span>}
+      <span class="md:hidden"> in {categoryLabel(article.category)}</span>
+    </p>
+    {
+      article.tags.length > 0 && (
+        <ul class="mt-2 flex flex-wrap gap-x-3 gap-y-1" aria-label="Tags">
+          {article.tags.map((t) => (
+            <li>
+              <a class="tag" href={`/articles?tag=${encodeURIComponent(t)}`}>
+                #{t}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )
+    }
+  </div>
+</article>

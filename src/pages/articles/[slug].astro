@@ -1,0 +1,63 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ArticleHeading from '../../components/ArticleHeading.astro';
+import RedirectPanel from '../../components/RedirectPanel.astro';
+import { loadPublic } from '../../lib/site';
+import { getArticleBySlug } from '../../lib/articles';
+import { safeExternalUrl } from '../../lib/url';
+import { siteOrigin } from '../../lib/format';
+
+export const prerender = false;
+
+const slug = Astro.params.slug ?? '';
+const { db, settings } = await loadPublic();
+const article = db && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) ? await getArticleBySlug(db, slug) : null;
+
+if (!article || article.status !== 'published') {
+  return Astro.rewrite('/404');
+}
+
+// Validated again at render time: the page never links to anything but http(s).
+const destination = safeExternalUrl(article.original_url);
+const delay = Math.max(1, article.redirect_delay);
+const origin = siteOrigin(Astro.url);
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: article.title,
+  description: article.description,
+  url: `${origin}/articles/${article.slug}`,
+  mainEntity: {
+    '@type': 'CreativeWork',
+    name: article.title,
+    url: destination ?? undefined,
+    datePublished: article.published_at,
+    publisher: { '@type': 'Organization', name: article.publisher_name },
+    ...(article.author_name ? { author: { '@type': 'Person', name: article.author_name } } : {}),
+    keywords: article.tags.join(', ') || undefined,
+  },
+};
+---
+
+<BaseLayout
+  title={article.title}
+  description={article.description}
+  settings={settings}
+  canonicalPath={`/articles/${article.slug}`}
+  image={article.cover_image}
+  type="article"
+  jsonLd={jsonLd}
+  active="archive"
+>
+  <div class="wrap pt-12 pb-4 md:pt-16" data-redirect data-slug={article.slug} data-delay={delay}>
+    <ArticleHeading article={article} />
+    <RedirectPanel article={article} destination={destination} siteName={settings.site_name} />
+    <p class="mt-8 text-sm text-muted">
+      <a href="/articles">Back to the archive</a>
+    </p>
+  </div>
+  <script>
+    import '../../scripts/redirect.ts';
+  </script>
+</BaseLayout>

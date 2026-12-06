@@ -1,0 +1,53 @@
+---
+import type { Article } from '../lib/articles';
+import { displayHost } from '../lib/url';
+
+interface Props {
+  article: Article;
+  /** Destination already validated by safeExternalUrl, or null if it failed validation. */
+  destination: string | null;
+  siteName: string;
+  /** false in the admin preview: shows the panel but never redirects. */
+  live?: boolean;
+}
+const { article, destination, siteName, live = true } = Astro.props;
+const delay = Math.max(1, article.redirect_delay);
+const host = destination ? displayHost(destination) : '';
+---
+
+{
+  destination ? (
+    <section class="mt-12 max-w-2xl border-y border-rule-strong py-8" aria-labelledby="leaving-heading">
+      <h2 id="leaving-heading" class="text-xl">You are leaving this archive</h2>
+      <p class="mt-3">
+        This publication was written and released by <strong class="font-semibold text-bright">{article.publisher_name}</strong>
+        {article.author_name && <> ({article.author_name})</>}. {siteName} only indexes it. The full text is on
+        <span class="text-bright"> {host}</span>.
+      </p>
+      <p class="mt-3 break-all text-sm text-muted">
+        Destination: <span class="text-text">{destination}</span>
+      </p>
+
+      <p class="mt-6 text-lg text-bright" aria-hidden="true">
+        {live ? 'Redirecting in' : 'Redirect delay:'} <span data-counter class="inline-block min-w-[1ch] text-amber">{delay}</span>
+        {delay === 1 ? ' second' : ' seconds'}
+      </p>
+      <p class="sr-only" role="status" data-status></p>
+      <div class="mt-3 h-px w-full bg-rule-strong" aria-hidden="true">
+        <div data-bar class:list={['h-px bg-amber', live && 'drain']} style={`--delay:${delay}s`}></div>
+      </div>
+
+      <div class="mt-6 flex flex-wrap items-center gap-3">
+        <a class="btn btn-primary" data-destination href={destination} rel="noopener noreferrer external">Read original publication</a>
+        {live && <button type="button" class="btn" data-toggle hidden>Stop redirect</button>}
+      </div>
+      {live && (
+        <noscript>
+          <p class="mt-4 text-sm text-muted">Automatic redirect needs JavaScript. Use the link above to continue.</p>
+        </noscript>
+      )}
+    </section>
+  ) : (
+    <p class="notice notice-error mt-12 max-w-2xl">The link for this publication is not valid, so no redirect will happen.</p>
+  )
+}

@@ -1,0 +1,29 @@
+---
+import type { SiteSettings } from '../lib/settings';
+interface Props {
+  settings: SiteSettings;
+}
+const { settings } = Astro.props;
+const year = new Date().getUTCFullYear();
+---
+
+<footer class="mt-24 border-t border-rule">
+  <div class="wrap grid gap-8 py-10 text-sm text-muted md:grid-cols-[1fr_auto]">
+    <div class="max-w-xl">
+      <p class="font-serif text-base text-bright">{settings.site_name}</p>
+      <p class="mt-2">
+        Entries on this site are summaries with links. The original publication is the source of record and the
+        property of its publisher.
+      </p>
+    </div>
+    <nav aria-label="Footer">
+      <ul class="flex flex-wrap gap-x-6 gap-y-2 md:justify-end">
+        <li><a href="/about">About</a></li>
+        <li><a href="/contact">Contact</a></li>
+        <li><a href="/privacy">Privacy</a></li>
+        <li><a href="/rss.xml">RSS</a></li>
+      </ul>
+    </nav>
+    <p class="md:col-span-2">&copy; {year} {settings.site_name}</p>
+  </div>
+</footer>

@@ -1,0 +1,61 @@
+---
+import AdminLayout from '../../../../layouts/AdminLayout.astro';
+import ArticleForm from '../../../../components/ArticleForm.astro';
+import { getArticleById, isUuid, updateArticle } from '../../../../lib/articles';
+import { noticeFor } from '../../../../lib/notices';
+import { validateArticleForm, type FieldErrors, type FormValues } from '../../../../lib/validation';
+
+export const prerender = false;
+
+const db = Astro.locals.db;
+const id = Astro.params.id ?? '';
+const article = isUuid(id) ? await getArticleById(db, id) : null;
+if (!article) return Astro.rewrite('/404');
+
+let values: FormValues = {
+  title: article.title,
+  slug: article.slug,
+  description: article.description,
+  category: article.category,
+  tags: article.tags.join(', '),
+  original_url: article.original_url,
+  publisher_name: article.publisher_name,
+  author_name: article.author_name ?? '',
+  cover_image: article.cover_image ?? '',
+  published_at: article.published_at,
+  redirect_delay: String(article.redirect_delay),
+  status: article.status,
+  featured: article.featured ? 'on' : '',
+};
+let errors: FieldErrors = {};
+let notice = noticeFor(Astro.url.searchParams.get('notice'));
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const result = validateArticleForm(form);
+  if (result.ok) {
+    const saved = await updateArticle(db, id, result.value);
+    if (saved.ok) return Astro.redirect(`/admin/articles/${id}/edit?notice=saved`, 303);
+    values = Object.fromEntries([...form.entries()].map(([k, v]) => [k, String(v)]));
+    errors = { [saved.field ?? 'title']: saved.error };
+  } else {
+    values = result.values;
+    errors = result.errors;
+  }
+  notice = null;
+}
+---
+
+<AdminLayout title={`Edit ${article.title}`} active="articles" email={Astro.locals.user.email}>
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <h1 class="text-3xl">Edit article</h1>
+    <div class="flex gap-3 text-sm">
+      <a class="btn btn-sm" href={`/admin/articles/${id}/preview`}>Preview redirect page</a>
+      {article.status === 'published' && <a class="btn btn-sm" href={`/articles/${article.slug}`} target="_blank" rel="noopener">Open live page</a>}
+    </div>
+  </div>
+  {notice && <p class:list={['notice mt-6 max-w-2xl', notice.kind === 'ok' ? 'notice-ok' : 'notice-error']} role="status">{notice.text}</p>}
+  <div class="mt-8 max-w-2xl">
+    <ArticleForm values={values} errors={errors} submitLabel="Save changes" />
+  </div>
+</AdminLayout>
